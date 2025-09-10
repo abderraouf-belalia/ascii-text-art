@@ -1,4 +1,4 @@
-use crate::gradient::create_gradient;
+use crate::gradient::{apply_gradient_to_text, GradientDirection};
 use crate::utils::colors::RgbColor;
 use anyhow::{anyhow, Result};
 
@@ -61,7 +61,7 @@ impl FilledRenderer {
     }
 
     /// Render text as filled blocks
-    pub fn render(&self, text: &str, colors: &[RgbColor]) -> Result<String> {
+    pub fn render(&self, text: &str, colors: &[RgbColor], direction: GradientDirection) -> Result<String> {
         if text.trim().is_empty() {
             return Err(anyhow!("Text cannot be empty"));
         }
@@ -73,7 +73,8 @@ impl FilledRenderer {
         // For now, create a simple block representation
         // In a full implementation, this would use a proper font library
         let lines = self.create_block_text(text);
-        let colored_text = self.apply_colors(&lines, colors);
+        let plain_text = lines.join("\n");
+        let colored_text = apply_gradient_to_text(&plain_text, colors, direction);
 
         Ok(colored_text)
     }
@@ -147,27 +148,6 @@ impl FilledRenderer {
         }
     }
 
-    /// Apply gradient colors to the block text
-    fn apply_colors(&self, lines: &[String], colors: &[RgbColor]) -> String {
-        if lines.is_empty() {
-            return String::new();
-        }
-
-        let gradient = create_gradient(colors, lines.len());
-        let mut result = Vec::new();
-
-        for (i, line) in lines.iter().enumerate() {
-            if line.trim().is_empty() {
-                result.push(line.clone());
-            } else {
-                let color = gradient.get(i).unwrap_or(&colors[0]);
-                let colored_line = format!("{}{}\x1b[0m", color.to_ansi_fg(), line);
-                result.push(colored_line);
-            }
-        }
-
-        result.join("\n")
-    }
 }
 
 /// Render filled blocks with the specified options
@@ -176,12 +156,13 @@ pub fn render_filled(
     colors: &[RgbColor],
     style: &str,
     letter_spacing: usize,
+    direction: GradientDirection,
 ) -> Result<()> {
     let block_style: BlockStyle = style.parse()
         .map_err(|e| anyhow!("Invalid block style: {}", e))?;
 
     let renderer = FilledRenderer::new(block_style, letter_spacing);
-    let output = renderer.render(text, colors)?;
+    let output = renderer.render(text, colors, direction)?;
 
     println!("{}", output);
     Ok(())
@@ -193,12 +174,13 @@ pub fn render_filled_string(
     colors: &[RgbColor],
     style: &str,
     letter_spacing: usize,
+    direction: GradientDirection,
 ) -> Result<String> {
     let block_style: BlockStyle = style.parse()
         .map_err(|e| anyhow!("Invalid block style: {}", e))?;
 
     let renderer = FilledRenderer::new(block_style, letter_spacing);
-    renderer.render(text, colors)
+    renderer.render(text, colors, direction)
 }
 
 /// Get available block styles
@@ -242,7 +224,7 @@ mod tests {
     fn test_render_filled_basic() {
         let colors = vec![RgbColor::new(255, 0, 0)];
         let renderer = FilledRenderer::new(BlockStyle::Block, 1);
-        let result = renderer.render("A", &colors);
+        let result = renderer.render("A", &colors, GradientDirection::Vertical);
         assert!(result.is_ok());
         
         let output = result.unwrap();
@@ -254,7 +236,7 @@ mod tests {
     fn test_render_filled_empty_text() {
         let colors = vec![RgbColor::new(255, 0, 0)];
         let renderer = FilledRenderer::new(BlockStyle::Block, 1);
-        let result = renderer.render("", &colors);
+        let result = renderer.render("", &colors, GradientDirection::Vertical);
         assert!(result.is_err());
     }
 
@@ -262,7 +244,7 @@ mod tests {
     fn test_render_filled_empty_colors() {
         let colors = vec![];
         let renderer = FilledRenderer::new(BlockStyle::Block, 1);
-        let result = renderer.render("A", &colors);
+        let result = renderer.render("A", &colors, GradientDirection::Vertical);
         assert!(result.is_err());
     }
 

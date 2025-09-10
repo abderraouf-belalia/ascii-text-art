@@ -42,6 +42,7 @@ fn main() -> anyhow::Result<()> {
         palette: Some("matrix".to_string()),
         font: "block".to_string(),
         letter_spacing: 2,
+        direction: GradientDirection::Vertical,
         reverse_gradient: false,
         custom_colors: None,
     };

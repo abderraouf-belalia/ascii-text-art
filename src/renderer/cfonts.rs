@@ -1,6 +1,6 @@
 use crate::fonts::{CFontData, is_cfont_available};
 use crate::utils::colors::RgbColor;
-use crate::gradient::create_gradient;
+use crate::gradient::{apply_gradient_to_text, GradientDirection};
 use anyhow::{anyhow, Result};
 use regex::Regex;
 
@@ -26,7 +26,7 @@ impl CFontsRenderer {
     }
 
     /// Render text using the loaded font
-    pub fn render(&self, text: &str, colors: &[RgbColor]) -> Result<String> {
+    pub fn render(&self, text: &str, colors: &[RgbColor], direction: GradientDirection) -> Result<String> {
         if text.trim().is_empty() {
             return Err(anyhow!("Text cannot be empty"));
         }
@@ -46,16 +46,20 @@ impl CFontsRenderer {
                     output_lines.push(String::new());
                 }
             } else {
-                let rendered_line = self.render_line(line, colors)?;
+                let rendered_line = self.render_line_uncolored(line)?;
                 output_lines.extend(rendered_line);
             }
         }
 
-        Ok(output_lines.join("\n"))
+        // Apply gradient to the entire rendered text
+        let plain_text = output_lines.join("\n");
+        let colored_text = apply_gradient_to_text(&plain_text, colors, direction);
+
+        Ok(colored_text)
     }
 
-    /// Render a single line of text
-    fn render_line(&self, line: &str, colors: &[RgbColor]) -> Result<Vec<String>> {
+    /// Render a single line of text without colors
+    fn render_line_uncolored(&self, line: &str) -> Result<Vec<String>> {
         let chars: Vec<char> = line.chars().collect();
         if chars.is_empty() {
             return Ok(vec![String::new(); self.font_data.lines as usize]);
@@ -100,80 +104,15 @@ impl CFontsRenderer {
             }
         }
 
-        // Apply colors to the result
-        let colored_lines = self.apply_colors_to_lines(&result_lines, colors)?;
+        // Remove color tags from the result since we'll apply gradient later
+        let clean_lines = result_lines.iter().map(|line| {
+            let re = Regex::new(r"<c\d+>(.*?)</c\d+>").unwrap();
+            re.replace_all(line, "$1").to_string()
+        }).collect();
 
-        Ok(colored_lines)
+        Ok(clean_lines)
     }
 
-    /// Apply gradient colors to rendered lines
-    fn apply_colors_to_lines(&self, lines: &[String], colors: &[RgbColor]) -> Result<Vec<String>> {
-        let gradient = create_gradient(colors, lines.len());
-        let mut colored_lines = Vec::new();
-
-        // Create color mapping based on font's color count
-        let color_map = self.create_color_map(&gradient)?;
-
-        for (line_idx, line) in lines.iter().enumerate() {
-            let base_color = gradient.get(line_idx).unwrap_or(&colors[0]);
-            let colored_line = self.process_color_tags(line, base_color, &color_map)?;
-            colored_lines.push(colored_line);
-        }
-
-        Ok(colored_lines)
-    }
-
-    /// Create color mapping for multi-color fonts
-    fn create_color_map(&self, gradient: &[RgbColor]) -> Result<Vec<RgbColor>> {
-        let color_count = self.font_data.colors as usize;
-        let default_color = RgbColor::new(255, 255, 255);
-        
-        if color_count == 1 {
-            // Single color font - use the first gradient color
-            Ok(vec![gradient.first().unwrap_or(&default_color).clone()])
-        } else {
-            // Multi-color font - create variations of the base colors
-            let base = gradient.first().unwrap_or(&default_color);
-            Ok((0..color_count).map(|i| {
-                // Create slight variations for each color layer
-                let factor = 1.0 - (i as f32 * 0.2);
-                RgbColor::new(
-                    (base.r as f32 * factor) as u8,
-                    (base.g as f32 * factor) as u8,
-                    (base.b as f32 * factor) as u8,
-                )
-            }).collect())
-        }
-    }
-
-    /// Process color tags in a line
-    fn process_color_tags(&self, line: &str, base_color: &RgbColor, color_map: &[RgbColor]) -> Result<String> {
-        let mut result = line.to_string();
-
-        // Remove color tags and apply ANSI colors
-        let re = Regex::new(r"<c(\d+)>(.*?)</c\d+>").unwrap();
-        
-        result = re.replace_all(&result, |caps: &regex::Captures| {
-            let color_num: usize = caps[1].parse().unwrap_or(1);
-            let content = &caps[2];
-            
-            // Get color for this layer (c1, c2, c3, etc.)
-            let color = if color_num == 0 || color_num > color_map.len() {
-                base_color
-            } else {
-                &color_map[color_num - 1]
-            };
-
-            format!("{}{}", color.to_ansi_fg(), content)
-        }).to_string();
-
-        // Add reset at the end if there were any color changes
-        if line.contains("<c") {
-            result.push_str("\x1b[0m");
-        }
-
-        Ok(result)
-    }
 }
 
 /// Render filled blocks using cfonts data
@@ -182,9 +121,10 @@ pub fn render_cfonts(
     colors: &[RgbColor],
     font_name: &str,
     letter_spacing: usize,
+    direction: GradientDirection,
 ) -> Result<String> {
     let renderer = CFontsRenderer::new(font_name, letter_spacing)?;
-    renderer.render(text, colors)
+    renderer.render(text, colors, direction)
 }
 
 /// Render filled blocks and print to stdout
@@ -193,8 +133,9 @@ pub fn render_cfonts_to_stdout(
     colors: &[RgbColor],
     font_name: &str,
     letter_spacing: usize,
+    direction: GradientDirection,
 ) -> Result<()> {
-    let output = render_cfonts(text, colors, font_name, letter_spacing)?;
+    let output = render_cfonts(text, colors, font_name, letter_spacing, direction)?;
     println!("{}", output);
     Ok(())
 }
@@ -217,7 +158,7 @@ mod tests {
         let renderer = CFontsRenderer::new("block", 1).unwrap();
         let colors = vec![RgbColor::new(255, 0, 0)];
         
-        let result = renderer.render("A", &colors);
+        let result = renderer.render("A", &colors, GradientDirection::Vertical);
         assert!(result.is_ok());
         
         let output = result.unwrap();
@@ -231,7 +172,7 @@ mod tests {
         let renderer = CFontsRenderer::new("chrome", 1).unwrap();
         let colors = vec![RgbColor::new(0, 255, 0)];
         
-        let result = renderer.render("AB", &colors);
+        let result = renderer.render("AB", &colors, GradientDirection::Vertical);
         assert!(result.is_ok());
         
         let output = result.unwrap();
@@ -245,7 +186,7 @@ mod tests {
         let renderer = CFontsRenderer::new("block", 1).unwrap();
         let colors = vec![RgbColor::new(255, 0, 0)];
         
-        let result = renderer.render("", &colors);
+        let result = renderer.render("", &colors, GradientDirection::Vertical);
         assert!(result.is_err());
     }
 
@@ -254,7 +195,7 @@ mod tests {
         let renderer = CFontsRenderer::new("block", 3).unwrap();
         let colors = vec![RgbColor::new(255, 0, 0)];
         
-        let result = renderer.render("AB", &colors);
+        let result = renderer.render("AB", &colors, GradientDirection::Vertical);
         assert!(result.is_ok());
         
         let output = result.unwrap();

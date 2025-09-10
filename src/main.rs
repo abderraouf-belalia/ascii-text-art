@@ -146,9 +146,12 @@ fn render_filled_mode(
     colors: &[RgbColor],
     args: &cli::CliArgs,
 ) -> Result<()> {
+    let direction: GradientDirection = args.direction.parse()
+        .map_err(|e| anyhow!("Invalid gradient direction: {}", e))?;
+    
     // Check if the font is a cfonts font (preferred for exact compatibility)
     if is_cfont_available(&args.block_font) {
-        render_cfonts_to_stdout(text, colors, &args.block_font, args.letter_spacing)
+        render_cfonts_to_stdout(text, colors, &args.block_font, args.letter_spacing, direction)
     } else {
         // Fallback to the old filled renderer for non-cfonts fonts
         let options = FilledOptions {
@@ -156,6 +159,7 @@ fn render_filled_mode(
             custom_colors: Some(colors.to_vec()),
             font: args.block_font.clone(),
             letter_spacing: args.letter_spacing,
+            direction,
             reverse_gradient: false, // Already handled in color resolution
         };
         

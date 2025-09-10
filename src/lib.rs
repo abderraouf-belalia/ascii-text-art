@@ -60,6 +60,8 @@ pub struct FilledOptions {
     pub font: String,
     /// Letter spacing (spaces between characters)
     pub letter_spacing: usize,
+    /// Gradient direction
+    pub direction: GradientDirection,
     /// Whether to reverse the gradient
     pub reverse_gradient: bool,
 }
@@ -71,6 +73,7 @@ impl Default for FilledOptions {
             custom_colors: None,
             font: "block".to_string(),
             letter_spacing: 1,
+            direction: GradientDirection::Vertical,
             reverse_gradient: false,
         }
     }
@@ -111,7 +114,7 @@ pub fn render(text: &str, options: &RenderOptions) -> Result<String> {
 /// ```
 pub fn render_filled_blocks(text: &str, options: &FilledOptions) -> Result<()> {
     let colors = resolve_filled_colors(options)?;
-    render_filled(text, &colors, &options.font, options.letter_spacing)
+    render_filled(text, &colors, &options.font, options.letter_spacing, options.direction)
 }
 
 /// Helper function to resolve colors from options
