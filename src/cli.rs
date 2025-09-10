@@ -17,6 +17,10 @@ pub struct CliArgs {
     pub gallery: bool,
     pub force_color: bool,
     pub no_color: bool,
+    pub shadow_style: String,
+    pub shadow_offset_x: i32,
+    pub shadow_offset_y: i32,
+    pub shadow_opacity: f32,
 }
 
 impl Default for CliArgs {
@@ -35,6 +39,10 @@ impl Default for CliArgs {
             gallery: false,
             force_color: false,
             no_color: false,
+            shadow_style: "none".to_string(),
+            shadow_offset_x: 2,
+            shadow_offset_y: 1,
+            shadow_opacity: 0.5,
         }
     }
 }
@@ -69,10 +77,10 @@ pub fn build_cli() -> Command {
             Arg::new("direction")
                 .short('d')
                 .long("direction")
-                .help("Gradient direction: vertical, horizontal, or diagonal")
+                .help("Gradient direction: vertical, horizontal, diagonal, diagonal-ne, diagonal-nw, diagonal-se, diagonal-sw")
                 .value_name("DIRECTION")
                 .default_value("vertical")
-                .value_parser(["vertical", "horizontal", "diagonal"])
+                .value_parser(["vertical", "horizontal", "diagonal", "diagonal-ne", "diagonal-nw", "diagonal-se", "diagonal-sw"])
         )
         .arg(
             Arg::new("filled")
@@ -136,6 +144,38 @@ pub fn build_cli() -> Command {
                 .value_delimiter(',')
                 .num_args(1..)
         )
+        .arg(
+            Arg::new("shadow-style")
+                .long("shadow-style")
+                .help("Shadow style for filled mode: none, drop, inner, outer, glow")
+                .value_name("STYLE")
+                .default_value("none")
+                .value_parser(["none", "drop", "inner", "outer", "glow"])
+        )
+        .arg(
+            Arg::new("shadow-offset-x")
+                .long("shadow-offset-x")
+                .help("Shadow horizontal offset")
+                .value_name("PIXELS")
+                .value_parser(clap::value_parser!(i32))
+                .default_value("2")
+        )
+        .arg(
+            Arg::new("shadow-offset-y")
+                .long("shadow-offset-y")
+                .help("Shadow vertical offset")
+                .value_name("PIXELS")
+                .value_parser(clap::value_parser!(i32))
+                .default_value("1")
+        )
+        .arg(
+            Arg::new("shadow-opacity")
+                .long("shadow-opacity")
+                .help("Shadow opacity (0.0 to 1.0)")
+                .value_name("FLOAT")
+                .value_parser(clap::value_parser!(f32))
+                .default_value("0.5")
+        )
 }
 
 /// Parse CLI arguments
@@ -188,6 +228,20 @@ pub fn parse_args() -> Result<CliArgs> {
     args.gallery = matches.get_flag("gallery");
     args.force_color = matches.get_flag("color");
     args.no_color = matches.get_flag("no-color");
+    
+    // Shadow options
+    if let Some(shadow_style) = matches.get_one::<String>("shadow-style") {
+        args.shadow_style = shadow_style.clone();
+    }
+    if let Some(offset_x) = matches.get_one::<i32>("shadow-offset-x") {
+        args.shadow_offset_x = *offset_x;
+    }
+    if let Some(offset_y) = matches.get_one::<i32>("shadow-offset-y") {
+        args.shadow_offset_y = *offset_y;
+    }
+    if let Some(opacity) = matches.get_one::<f32>("shadow-opacity") {
+        args.shadow_opacity = opacity.clamp(0.0, 1.0);
+    }
     
     // Validation
     if !args.list_palettes && !args.gallery && args.text.is_empty() {

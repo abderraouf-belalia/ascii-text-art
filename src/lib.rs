@@ -12,6 +12,8 @@ pub mod fonts;
 pub use palettes::{Palette, PaletteName, resolve_palette, get_palette_names, get_palette_preview};
 pub use gradient::{GradientDirection, create_gradient};
 pub use renderer::{render_ascii, render_filled};
+pub use renderer::filled::render_filled_with_shadow;
+pub use renderer::filled::ShadowStyle;
 pub use utils::{colors::RgbColor, terminal::should_use_color};
 
 use anyhow::Result;
@@ -64,6 +66,14 @@ pub struct FilledOptions {
     pub direction: GradientDirection,
     /// Whether to reverse the gradient
     pub reverse_gradient: bool,
+    /// Shadow style for filled mode
+    pub shadow_style: ShadowStyle,
+    /// Shadow offset X (pixels/characters)
+    pub shadow_offset_x: i32,
+    /// Shadow offset Y (pixels/characters)
+    pub shadow_offset_y: i32,
+    /// Shadow opacity (0.0 to 1.0)
+    pub shadow_opacity: f32,
 }
 
 impl Default for FilledOptions {
@@ -75,6 +85,10 @@ impl Default for FilledOptions {
             letter_spacing: 1,
             direction: GradientDirection::Vertical,
             reverse_gradient: false,
+            shadow_style: ShadowStyle::None,
+            shadow_offset_x: 2,
+            shadow_offset_y: 1,
+            shadow_opacity: 0.5,
         }
     }
 }
@@ -114,7 +128,17 @@ pub fn render(text: &str, options: &RenderOptions) -> Result<String> {
 /// ```
 pub fn render_filled_blocks(text: &str, options: &FilledOptions) -> Result<()> {
     let colors = resolve_filled_colors(options)?;
-    render_filled(text, &colors, &options.font, options.letter_spacing, options.direction)
+    render_filled_with_shadow(
+        text, 
+        &colors, 
+        &options.font, 
+        options.letter_spacing, 
+        options.direction,
+        options.shadow_style.clone(),
+        options.shadow_offset_x,
+        options.shadow_offset_y,
+        options.shadow_opacity,
+    )
 }
 
 /// Helper function to resolve colors from options

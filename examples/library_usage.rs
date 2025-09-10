@@ -2,7 +2,7 @@ use rust_ascii_art::{
     render, render_filled_blocks, 
     RenderOptions, FilledOptions,
     utils::colors::RgbColor,
-    GradientDirection,
+    GradientDirection, ShadowStyle,
     get_palette_names, resolve_palette
 };
 
@@ -45,6 +45,10 @@ fn main() -> anyhow::Result<()> {
         direction: GradientDirection::Vertical,
         reverse_gradient: false,
         custom_colors: None,
+        shadow_style: ShadowStyle::None,
+        shadow_offset_x: 2,
+        shadow_offset_y: 1,
+        shadow_opacity: 0.5,
     };
     render_filled_blocks("CODE", &options)?;
     println!();

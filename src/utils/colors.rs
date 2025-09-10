@@ -78,6 +78,24 @@ impl RgbColor {
         let b = (self.b as f32 * (1.0 - t) + other.b as f32 * t) as u8;
         RgbColor::new(r, g, b)
     }
+
+    /// Darken the color by a factor (0.0 = black, 1.0 = unchanged)
+    pub fn darken(&self, factor: f32) -> RgbColor {
+        let factor = factor.clamp(0.0, 1.0);
+        let r = (self.r as f32 * factor) as u8;
+        let g = (self.g as f32 * factor) as u8;
+        let b = (self.b as f32 * factor) as u8;
+        RgbColor::new(r, g, b)
+    }
+
+    /// Lighten the color by a factor (0.0 = unchanged, 1.0 = white)
+    pub fn lighten(&self, factor: f32) -> RgbColor {
+        let factor = factor.clamp(0.0, 1.0);
+        let r = (self.r as f32 + (255.0 - self.r as f32) * factor) as u8;
+        let g = (self.g as f32 + (255.0 - self.g as f32) * factor) as u8;
+        let b = (self.b as f32 + (255.0 - self.b as f32) * factor) as u8;
+        RgbColor::new(r, g, b)
+    }
 }
 
 impl fmt::Display for RgbColor {

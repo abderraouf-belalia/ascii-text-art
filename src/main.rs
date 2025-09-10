@@ -8,6 +8,7 @@ use rust_ascii_art::{
     gradient::GradientDirection,
     renderer::render_cfonts_to_stdout,
     fonts::is_cfont_available,
+    ShadowStyle,
 };
 use anyhow::{anyhow, Result};
 use std::process;
@@ -154,6 +155,9 @@ fn render_filled_mode(
         render_cfonts_to_stdout(text, colors, &args.block_font, args.letter_spacing, direction)
     } else {
         // Fallback to the old filled renderer for non-cfonts fonts
+        let shadow_style: ShadowStyle = args.shadow_style.parse()
+            .map_err(|e| anyhow!("Invalid shadow style: {}", e))?;
+            
         let options = FilledOptions {
             palette: None,
             custom_colors: Some(colors.to_vec()),
@@ -161,6 +165,10 @@ fn render_filled_mode(
             letter_spacing: args.letter_spacing,
             direction,
             reverse_gradient: false, // Already handled in color resolution
+            shadow_style,
+            shadow_offset_x: args.shadow_offset_x,
+            shadow_offset_y: args.shadow_offset_y,
+            shadow_opacity: args.shadow_opacity,
         };
         
         render_filled_blocks(text, &options)

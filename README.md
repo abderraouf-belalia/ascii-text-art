@@ -12,11 +12,11 @@ Perfect for project banners, startup logos, CLI tools, or just making your termi
 
 - 🎨 **Two Rendering Modes**: Choose between outlined ASCII art or filled block characters
 - 🌈 **13 Beautiful Palettes**: From sunset gradients to matrix green (matching oh-my-logo)
-- 📐 **Gradient Directions**: Vertical, horizontal, and diagonal gradients
+- 📐 **Enhanced Gradient Directions**: Vertical, horizontal, and 5 diagonal variants (NE, NW, SE, SW)
+- 🎭 **Advanced Shadow Effects**: Drop, inner, outer, and glow shadows for filled mode
 - 🔤 **Multi-line Support**: Create logos with multiple lines of text
 - ⚡ **Zero Runtime Dependencies**: Fast and lightweight
 - 🎛️ **Customizable**: Use different fonts and create your own color schemes
-- 🎭 **Shadow Styles**: Multiple block fonts for filled mode
 - 🔄 **Letter Spacing**: Adjustable character spacing for filled mode
 - 🔄 **Reverse Gradients**: Flip color palettes for unique effects
 - 🦀 **Memory Safe**: Built with Rust's safety guarantees
@@ -46,6 +46,12 @@ rust-ascii-art --list-palettes
 
 # Gallery mode - see your text in all palettes
 rust-ascii-art "DEMO" --gallery
+
+# Enhanced diagonal gradients
+rust-ascii-art "DIAGONAL" sunset --direction diagonal-ne
+
+# Shadow effects for filled mode
+rust-ascii-art "SHADOW" fire --filled --shadow-style drop --shadow-offset-x 3 --shadow-offset-y 2
 ```
 
 ### Library Usage
@@ -88,8 +94,16 @@ rust-ascii-art "MY\\nCOMPANY" sunset
 # Matrix-style hacker text
 rust-ascii-art "HACK THE PLANET" matrix --filled
 
-# Custom gradient direction
-rust-ascii-art "DIAGONAL" purple --direction diagonal
+# Enhanced diagonal gradients (5 variants)
+rust-ascii-art "NORTHEAST" purple --direction diagonal-ne
+rust-ascii-art "SOUTHWEST" coral --direction diagonal-sw
+rust-ascii-art "NORTHWEST" ocean --direction diagonal-nw
+rust-ascii-art "SOUTHEAST" mint --direction diagonal-se
+
+# Advanced shadow effects
+rust-ascii-art "DROP" fire --filled --shadow-style drop --shadow-offset-x 2 --shadow-offset-y 1
+rust-ascii-art "GLOW" matrix --filled --shadow-style glow --shadow-opacity 0.7
+rust-ascii-art "INNER" sunset --filled --shadow-style inner
 
 # Reverse gradient colors
 rust-ascii-art "REVERSE" sunset --reverse-gradient
@@ -98,8 +112,8 @@ rust-ascii-art "REVERSE" sunset --reverse-gradient
 rust-ascii-art "STYLE" fire --filled --block-font chrome
 rust-ascii-art "BLOCKS" ocean --filled --block-font shade
 
-# Custom letter spacing
-rust-ascii-art "WIDE" mint --filled --letter-spacing 3
+# Custom letter spacing with shadows
+rust-ascii-art "WIDE" mint --filled --letter-spacing 3 --shadow-style outer
 
 # Custom colors
 rust-ascii-art "CUSTOM" --custom-colors "#ff0000,#00ff00,#0000ff"
@@ -112,7 +126,7 @@ use rust_ascii_art::{
     render, render_filled_blocks,
     RenderOptions, FilledOptions,
     utils::colors::RgbColor,
-    GradientDirection
+    GradientDirection, ShadowStyle
 };
 
 // Custom colors
@@ -124,7 +138,7 @@ let colors = vec![
 
 let options = RenderOptions {
     custom_colors: Some(colors),
-    direction: GradientDirection::Diagonal,
+    direction: GradientDirection::DiagonalNE,
     reverse_gradient: false,
     ..Default::default()
 };
@@ -132,11 +146,15 @@ let options = RenderOptions {
 let output = render("RAINBOW", &options)?;
 println!("{}", output);
 
-// Filled blocks
+// Filled blocks with shadow effects
 let options = FilledOptions {
     palette: Some("fire".to_string()),
     font: "chrome".to_string(),
     letter_spacing: 2,
+    shadow_style: ShadowStyle::Drop,
+    shadow_offset_x: 3,
+    shadow_offset_y: 2,
+    shadow_opacity: 0.8,
     ..Default::default()
 };
 
@@ -173,11 +191,18 @@ rust-ascii-art --list-palettes
 | `<text>` | Text to display (use "\\n" for newlines) | - |
 | `[palette]` | Color palette name | `grad-blue` |
 | `-f, --font <name>` | Figlet font name | `standard` |
-| `-d, --direction <dir>` | Gradient direction (`vertical`, `horizontal`, `diagonal`) | `vertical` |
+| `-d, --direction <dir>` | Gradient direction | `vertical` |
+| | | **Directions**: `vertical`, `horizontal`, `diagonal`, |
+| | | `diagonal-ne`, `diagonal-nw`, `diagonal-se`, `diagonal-sw` |
 | `--filled` | Use filled block characters | `false` |
 | `--block-font <font>` | Font for filled mode (`block`, `chrome`, `shade`, `simple`, `grid`) | `block` |
 | `--letter-spacing <n>` | Letter spacing for filled mode | `1` |
 | `--reverse-gradient` | Reverse gradient colors | `false` |
+| `--shadow-style <style>` | Shadow style for filled mode | `none` |
+| | | **Styles**: `none`, `drop`, `inner`, `outer`, `glow` |
+| `--shadow-offset-x <n>` | Shadow horizontal offset | `2` |
+| `--shadow-offset-y <n>` | Shadow vertical offset | `1` |
+| `--shadow-opacity <f>` | Shadow opacity (0.0-1.0) | `0.5` |
 | `--custom-colors <colors>` | Custom hex colors (comma-separated) | - |
 | `-l, --list-palettes` | Show all available palettes | - |
 | `--gallery` | Render text in all palettes | - |
@@ -226,12 +251,28 @@ pub struct FilledOptions {
     pub font: String,
     pub letter_spacing: usize,
     pub reverse_gradient: bool,
+    pub shadow_style: ShadowStyle,
+    pub shadow_offset_x: i32,
+    pub shadow_offset_y: i32,
+    pub shadow_opacity: f32,
 }
 
 pub enum GradientDirection {
     Vertical,
     Horizontal,
-    Diagonal,
+    Diagonal,        // Default diagonal (NE)
+    DiagonalNE,      // Northeast (top-left to bottom-right)
+    DiagonalNW,      // Northwest (top-right to bottom-left)
+    DiagonalSE,      // Southeast (bottom-left to top-right)
+    DiagonalSW,      // Southwest (bottom-right to top-left)
+}
+
+pub enum ShadowStyle {
+    None,    // No shadow
+    Drop,    // Drop shadow behind text
+    Inner,   // Inner shadow effect
+    Outer,   // Outer glow effect
+    Glow,    // Soft glow around text
 }
 ```
 
@@ -244,18 +285,33 @@ Rust ASCII Art is built for performance:
 - **Zero Runtime Dependencies**: No external tools required
 - **Cross Platform**: Works on Windows, macOS, and Linux
 
-## 🎭 Block Fonts (Filled Mode)
+## 🎭 Block Fonts & Shadow Effects (Filled Mode)
 
-Different shadow styles available for `--filled` mode:
+### Block Fonts
+Different block styles available for `--filled` mode:
 
-- **`block`** (default): Full block characters with box-drawing shadows
-- **`chrome`**: Minimal sleek box-drawing characters
-- **`shade`**: Dotted/shaded shadow effects
-- **`simple`**: Basic ASCII characters
-- **`grid`**: Grid-like characters
+- **`block`** (default): Full block characters `██`
+- **`chrome`**: Box-drawing characters `╦╗║╚═╝`
+- **`shade`**: Shaded characters `░▒▓█`
+- **`simple`**: Basic ASCII characters `#*+@`
+- **`grid`**: Grid-like characters `┌┐└┘─│`
+
+### Shadow Effects
+Advanced shadow styles for enhanced visual impact:
+
+- **`none`** (default): No shadow effects
+- **`drop`**: Classic drop shadow behind text
+- **`inner`**: Inner shadow for depth effect
+- **`outer`**: Outer glow around text edges
+- **`glow`**: Soft ambient glow effect
 
 ```bash
+# Block font examples
 rust-ascii-art "STYLE" fire --filled --block-font chrome
+
+# Shadow effect examples
+rust-ascii-art "DROP" sunset --filled --shadow-style drop --shadow-offset-x 3
+rust-ascii-art "GLOW" matrix --filled --shadow-style glow --shadow-opacity 0.8
 ```
 
 ## 🚀 Installation
@@ -300,9 +356,9 @@ cargo test --test integration_tests
 ```
 
 The project includes:
-- **47 total tests** covering all functionality
-- **Unit tests** for each module
-- **Integration tests** for end-to-end workflows
+- **59 total tests** covering all functionality
+- **Unit tests** for each module (gradient directions, shadow effects)
+- **Integration tests** for end-to-end workflows  
 - **Property-based tests** for color interpolation
 - **Documentation tests** for API examples
 
@@ -318,7 +374,13 @@ cargo build
 cargo build --release
 
 # Run with development features
-cargo run -- "HELLO" sunset --filled
+cargo run -- "HELLO" sunset --filled --shadow-style drop
+
+# Test new diagonal gradients
+cargo run -- "DIAGONAL" matrix --direction diagonal-ne
+
+# Test shadow effects  
+cargo run -- "SHADOW" fire --filled --shadow-style glow --shadow-opacity 0.9
 ```
 
 ### Project Structure

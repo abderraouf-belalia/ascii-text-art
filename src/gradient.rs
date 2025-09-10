@@ -1,11 +1,24 @@
 use crate::utils::colors::{RgbColor, create_color_gradient};
 
+/// Diagonal direction types
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum DiagonalType {
+    NE, // Top-left to bottom-right (Northeast)
+    NW, // Top-right to bottom-left (Northwest)
+    SE, // Bottom-left to top-right (Southeast)
+    SW, // Bottom-right to top-left (Southwest)
+}
+
 /// Gradient direction options
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GradientDirection {
     Vertical,
     Horizontal,
-    Diagonal,
+    Diagonal,           // Default diagonal (top-left to bottom-right)
+    DiagonalNE,        // Top-left to bottom-right (Northeast)
+    DiagonalNW,        // Top-right to bottom-left (Northwest) 
+    DiagonalSE,        // Bottom-left to top-right (Southeast)
+    DiagonalSW,        // Bottom-right to top-left (Southwest)
 }
 
 impl std::str::FromStr for GradientDirection {
@@ -16,6 +29,10 @@ impl std::str::FromStr for GradientDirection {
             "vertical" | "v" => Ok(GradientDirection::Vertical),
             "horizontal" | "h" => Ok(GradientDirection::Horizontal),
             "diagonal" | "d" => Ok(GradientDirection::Diagonal),
+            "diagonal-ne" | "dne" | "northeast" => Ok(GradientDirection::DiagonalNE),
+            "diagonal-nw" | "dnw" | "northwest" => Ok(GradientDirection::DiagonalNW),
+            "diagonal-se" | "dse" | "southeast" => Ok(GradientDirection::DiagonalSE),
+            "diagonal-sw" | "dsw" | "southwest" => Ok(GradientDirection::DiagonalSW),
             _ => Err(format!("Invalid gradient direction: {}", s)),
         }
     }
@@ -27,6 +44,10 @@ impl std::fmt::Display for GradientDirection {
             GradientDirection::Vertical => write!(f, "vertical"),
             GradientDirection::Horizontal => write!(f, "horizontal"),
             GradientDirection::Diagonal => write!(f, "diagonal"),
+            GradientDirection::DiagonalNE => write!(f, "diagonal-ne"),
+            GradientDirection::DiagonalNW => write!(f, "diagonal-nw"),
+            GradientDirection::DiagonalSE => write!(f, "diagonal-se"),
+            GradientDirection::DiagonalSW => write!(f, "diagonal-sw"),
         }
     }
 }
@@ -49,7 +70,10 @@ pub fn apply_gradient_to_text(
     match direction {
         GradientDirection::Vertical => apply_vertical_gradient(text, colors),
         GradientDirection::Horizontal => apply_horizontal_gradient(text, colors),
-        GradientDirection::Diagonal => apply_diagonal_gradient(text, colors),
+        GradientDirection::Diagonal | GradientDirection::DiagonalNE => apply_diagonal_gradient(text, colors, DiagonalType::NE),
+        GradientDirection::DiagonalNW => apply_diagonal_gradient(text, colors, DiagonalType::NW),
+        GradientDirection::DiagonalSE => apply_diagonal_gradient(text, colors, DiagonalType::SE),
+        GradientDirection::DiagonalSW => apply_diagonal_gradient(text, colors, DiagonalType::SW),
     }
 }
 
@@ -106,7 +130,7 @@ fn apply_horizontal_gradient(text: &str, colors: &[RgbColor]) -> String {
 }
 
 /// Apply diagonal gradient
-fn apply_diagonal_gradient(text: &str, colors: &[RgbColor]) -> String {
+fn apply_diagonal_gradient(text: &str, colors: &[RgbColor], diagonal_type: DiagonalType) -> String {
     let lines: Vec<&str> = text.lines().collect();
     if lines.is_empty() {
         return String::new();
@@ -126,8 +150,26 @@ fn apply_diagonal_gradient(text: &str, colors: &[RgbColor]) -> String {
                 if ch.is_whitespace() {
                     colored_line.push(*ch);
                 } else {
-                    // Create diagonal effect by shifting colors based on position
-                    let diagonal_position = (line_idx + char_idx) as f32 / (line_count + chars.len()) as f32;
+                    // Calculate diagonal position based on direction
+                    let diagonal_position = match diagonal_type {
+                        DiagonalType::NE => {
+                            // Top-left to bottom-right (default)
+                            (line_idx + char_idx) as f32 / (line_count + chars.len()) as f32
+                        },
+                        DiagonalType::NW => {
+                            // Top-right to bottom-left
+                            (line_idx + (chars.len() - char_idx)) as f32 / (line_count + chars.len()) as f32
+                        },
+                        DiagonalType::SE => {
+                            // Bottom-left to top-right
+                            ((line_count - line_idx) + char_idx) as f32 / (line_count + chars.len()) as f32
+                        },
+                        DiagonalType::SW => {
+                            // Bottom-right to top-left
+                            ((line_count - line_idx) + (chars.len() - char_idx)) as f32 / (line_count + chars.len()) as f32
+                        },
+                    };
+                    
                     let color_index = (diagonal_position * colors.len() as f32) as usize % colors.len();
                     let color = &colors[color_index];
                     colored_line.push_str(&format!("{}{}", color.to_ansi_fg(), ch));
@@ -151,6 +193,14 @@ mod tests {
         assert_eq!("horizontal".parse::<GradientDirection>().unwrap(), GradientDirection::Horizontal);
         assert_eq!("diagonal".parse::<GradientDirection>().unwrap(), GradientDirection::Diagonal);
         assert_eq!("h".parse::<GradientDirection>().unwrap(), GradientDirection::Horizontal);
+        
+        // Test new diagonal directions
+        assert_eq!("diagonal-ne".parse::<GradientDirection>().unwrap(), GradientDirection::DiagonalNE);
+        assert_eq!("diagonal-nw".parse::<GradientDirection>().unwrap(), GradientDirection::DiagonalNW);
+        assert_eq!("diagonal-se".parse::<GradientDirection>().unwrap(), GradientDirection::DiagonalSE);
+        assert_eq!("diagonal-sw".parse::<GradientDirection>().unwrap(), GradientDirection::DiagonalSW);
+        assert_eq!("northeast".parse::<GradientDirection>().unwrap(), GradientDirection::DiagonalNE);
+        assert_eq!("dne".parse::<GradientDirection>().unwrap(), GradientDirection::DiagonalNE);
         
         assert!("invalid".parse::<GradientDirection>().is_err());
     }
