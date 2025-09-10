@@ -1,0 +1,29 @@
+[package]
+name = "rust-ascii-art"
+version = "0.1.0"
+edition = "2021"
+description = "Display giant ASCII art logos with colorful gradients in your terminal"
+license = "MIT"
+repository = "https://github.com/user/rust-ascii-art"
+keywords = ["cli", "ascii", "art", "logo", "gradient", "terminal"]
+categories = ["command-line-utilities", "visualization"]
+
+[[bin]]
+name = "rust-ascii-art"
+path = "src/main.rs"
+
+[lib]
+name = "rust_ascii_art"
+path = "src/lib.rs"
+
+[dependencies]
+clap = { version = "4.4", features = ["derive"] }
+figlet-rs = "0.1"
+colorful = "0.2"
+termcolor = "1.4"
+anyhow = "1.0"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+lazy_static = "1.4"
+term_size = "0.3"
+regex = "1.10"
