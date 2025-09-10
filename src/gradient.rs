@@ -138,6 +138,9 @@ fn apply_diagonal_gradient(text: &str, colors: &[RgbColor], diagonal_type: Diago
 
     let mut result = Vec::new();
     let line_count = lines.len();
+    
+    // Find the maximum line width for consistent normalization
+    let max_width = lines.iter().map(|line| line.chars().count()).max().unwrap_or(0);
 
     for (line_idx, line) in lines.iter().enumerate() {
         if line.trim().is_empty() {
@@ -150,28 +153,37 @@ fn apply_diagonal_gradient(text: &str, colors: &[RgbColor], diagonal_type: Diago
                 if ch.is_whitespace() {
                     colored_line.push(*ch);
                 } else {
-                    // Calculate diagonal position based on direction
+                    // Calculate diagonal position based on direction using proper normalization
                     let diagonal_position = match diagonal_type {
                         DiagonalType::NE => {
-                            // Top-left to bottom-right (default)
-                            (line_idx + char_idx) as f32 / (line_count + chars.len()) as f32
+                            // Top-left to bottom-right - normalize by diagonal distance
+                            let norm_y = line_idx as f32 / (line_count - 1).max(1) as f32;
+                            let norm_x = char_idx as f32 / (max_width - 1).max(1) as f32;
+                            (norm_x + norm_y) * 0.5
                         },
                         DiagonalType::NW => {
                             // Top-right to bottom-left
-                            (line_idx + (chars.len() - char_idx)) as f32 / (line_count + chars.len()) as f32
+                            let norm_y = line_idx as f32 / (line_count - 1).max(1) as f32;
+                            let norm_x = (max_width - 1 - char_idx).max(0) as f32 / (max_width - 1).max(1) as f32;
+                            (norm_x + norm_y) * 0.5
                         },
                         DiagonalType::SE => {
                             // Bottom-left to top-right
-                            ((line_count - line_idx) + char_idx) as f32 / (line_count + chars.len()) as f32
+                            let norm_y = (line_count - 1 - line_idx).max(0) as f32 / (line_count - 1).max(1) as f32;
+                            let norm_x = char_idx as f32 / (max_width - 1).max(1) as f32;
+                            (norm_x + norm_y) * 0.5
                         },
                         DiagonalType::SW => {
                             // Bottom-right to top-left
-                            ((line_count - line_idx) + (chars.len() - char_idx)) as f32 / (line_count + chars.len()) as f32
+                            let norm_y = (line_count - 1 - line_idx).max(0) as f32 / (line_count - 1).max(1) as f32;
+                            let norm_x = (max_width - 1 - char_idx).max(0) as f32 / (max_width - 1).max(1) as f32;
+                            (norm_x + norm_y) * 0.5
                         },
                     };
                     
-                    let color_index = (diagonal_position * colors.len() as f32) as usize % colors.len();
-                    let color = &colors[color_index];
+                    // Clamp position to [0, 1] and interpolate colors properly
+                    let clamped_position = diagonal_position.clamp(0.0, 1.0);
+                    let color = interpolate_color_at_position(colors, clamped_position);
                     colored_line.push_str(&format!("{}{}", color.to_ansi_fg(), ch));
                 }
             }
@@ -181,6 +193,48 @@ fn apply_diagonal_gradient(text: &str, colors: &[RgbColor], diagonal_type: Diago
     }
 
     result.join("\n")
+}
+
+/// Interpolate color at a specific position (0.0 to 1.0) within the color array
+fn interpolate_color_at_position(colors: &[RgbColor], position: f32) -> RgbColor {
+    if colors.is_empty() {
+        return RgbColor::new(255, 255, 255); // Default white
+    }
+    
+    if colors.len() == 1 {
+        return colors[0];
+    }
+    
+    // Handle edge cases
+    if position <= 0.0 {
+        return colors[0];
+    }
+    if position >= 1.0 {
+        return colors[colors.len() - 1];
+    }
+    
+    // Find the segment and interpolate
+    let segment_size = 1.0 / (colors.len() - 1) as f32;
+    let segment_index = (position / segment_size).floor() as usize;
+    let local_position = (position % segment_size) / segment_size;
+    
+    // Make sure we don't go out of bounds
+    let start_index = segment_index.min(colors.len() - 1);
+    let end_index = (segment_index + 1).min(colors.len() - 1);
+    
+    if start_index == end_index {
+        return colors[start_index];
+    }
+    
+    // Linear interpolation between the two colors
+    let start_color = colors[start_index];
+    let end_color = colors[end_index];
+    
+    let r = (start_color.r as f32 * (1.0 - local_position) + end_color.r as f32 * local_position) as u8;
+    let g = (start_color.g as f32 * (1.0 - local_position) + end_color.g as f32 * local_position) as u8;
+    let b = (start_color.b as f32 * (1.0 - local_position) + end_color.b as f32 * local_position) as u8;
+    
+    RgbColor::new(r, g, b)
 }
 
 #[cfg(test)]
@@ -243,5 +297,43 @@ mod tests {
         let text = "Hello";
         let result = apply_gradient_to_text(text, &colors, GradientDirection::Vertical);
         assert_eq!(result, "Hello");
+    }
+
+    #[test]
+    fn test_interpolate_color_at_position() {
+        let colors = vec![
+            RgbColor::new(255, 0, 0),   // Red
+            RgbColor::new(0, 255, 0),   // Green
+            RgbColor::new(0, 0, 255),   // Blue
+        ];
+        
+        // Test edge cases
+        let start_color = interpolate_color_at_position(&colors, 0.0);
+        assert_eq!(start_color, colors[0]);
+        
+        let end_color = interpolate_color_at_position(&colors, 1.0);
+        assert_eq!(end_color, colors[2]);
+        
+        // Test middle interpolation (should be between red and green)
+        let mid_color = interpolate_color_at_position(&colors, 0.25);
+        assert!(mid_color.r > 0 && mid_color.g > 0 && mid_color.b == 0);
+        
+        // Test single color
+        let single = vec![RgbColor::new(100, 100, 100)];
+        let result = interpolate_color_at_position(&single, 0.5);
+        assert_eq!(result, single[0]);
+    }
+
+    #[test]
+    fn test_diagonal_gradient_smooth() {
+        let colors = vec![
+            RgbColor::new(255, 0, 0),   // Red
+            RgbColor::new(0, 0, 255),   // Blue
+        ];
+        let text = "██\n██";
+        let result = apply_diagonal_gradient(text, &colors, DiagonalType::NE);
+        // Should contain color codes and not just edge colors
+        assert!(result.contains("\x1b[38;2;"));
+        assert!(result.len() > text.len());
     }
 }
